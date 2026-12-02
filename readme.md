@@ -1,6 +1,6 @@
-# Module 7: Express.js & PostgreSQL Monolithic REST API 🐘
+# Module 8: Modular Architecture, Authentication & Relational Modeling in Express 🏗️🔐
 
-This module introduces the **Express.js** web framework with **TypeScript** and integrates a relational database using **PostgreSQL** (`pg` library).
+This module takes backend development to an enterprise-grade standard. It refactors Express.js into a **scalable, modular 3-tier architecture**, introduces **relational database modeling with foreign keys and cascading deletes in PostgreSQL**, and implements **secure authentication using Bcrypt and JSON Web Tokens (JWT)**.
 
 ---
 
@@ -11,78 +11,98 @@ express/
 ├── package.json
 ├── tsconfig.json
 └── src/
-    ├── server.ts         # Server, routes, and DB initialization in a single file
-    └── config/
-        └── index.ts      # Environment variable configuration
+    ├── app.ts                  # Express application configuration & route binding
+    ├── server.ts               # Server bootstrapping, DB connection & listener
+    ├── config/
+    │   └── index.ts            # Centralized environment variable loader
+    ├── db/
+    │   └── index.ts            # PostgreSQL pool & automatic schema migrations
+    └── modules/
+        ├── auth/               # Authentication module (Login, Bcrypt, JWT)
+        │   ├── auth.controller.ts
+        │   ├── auth.route.ts
+        │   └── auth.service.ts
+        ├── profile/            # User profile module (1-to-1 relation with CASCADE delete)
+        │   ├── profile.controller.ts
+        │   ├── profile.route.ts
+        │   └── profile.service.ts
+        └── users/              # Users module (CRUD operations & password hashing)
+            ├── user.interface.ts
+            ├── user.controller.ts
+            ├── user.route.ts
+            └── user.service.ts
 ```
 
 ---
 
-## 🧠 Key Features & Technical Details
+## 🧠 Key Features & Architectural Patterns
 
-### 1. Built-in Express Middleware
-Handles request body parsing for JSON, raw text, and URL-encoded payloads:
-```typescript
-app.use(express.json());
-app.use(express.text());
-app.use(express.urlencoded({ extended: true }));
-```
+### 1. Modular 3-Tier Pattern (`Route -> Controller -> Service`)
+Each domain feature is self-contained in `src/modules/<feature>`:
+- **`*.route.ts`**: Defines URL routes and maps HTTP verbs to controller actions.
+- **`*.controller.ts`**: HTTP transport layer—extracts request data, validates input, calls service functions, and formats HTTP responses.
+- **`*.service.ts`**: Pure business logic and direct database queries using PostgreSQL connection pool.
+- **`*.interface.ts`**: TypeScript type definitions and interfaces for compile-time safety.
 
-### 2. PostgreSQL Connection Pooling (`pg.Pool`)
-Manages reusable database connections efficiently:
-```typescript
-const pool = new Pool({
-  connectionString: config.connection_string,
-});
-```
+### 2. Relational Database Modeling with PostgreSQL
+The database automatically initializes two relational tables with a **one-to-one relationship** on startup:
+- **`users` Table:**
+  - `id SERIAL PRIMARY KEY`
+  - `name VARCHAR(255)`
+  - `email VARCHAR(255) UNIQUE NOT NULL`
+  - `password VARCHAR(255) NOT NULL` (Bcrypt hashed)
+  - `age INT`
+  - `is_Active BOOLEAN DEFAULT true`
+  - `created_at TIMESTAMP`, `updated_at TIMESTAMP`
+- **`profile` Table (Foreign Key & Cascade Delete):**
+  - `id SERIAL PRIMARY KEY`
+  - `user_id INT UNIQUE REFERENCES users(id) ON DELETE CASCADE`
+  - `bio TEXT`, `address TEXT`, `phone VARCHAR(15)`, `gender VARCHAR(15)`
+  - `created_at TIMESTAMP`, `updated_at TIMESTAMP`
 
-### 3. Automatic Schema Migration on Startup
-Initializes the `users` table automatically if it does not already exist:
-```sql
-CREATE TABLE IF NOT EXISTS users (
-  id SERIAL PRIMARY KEY,
-  name VARCHAR(255),
-  email VARCHAR(255) UNIQUE NOT NULL,
-  password VARCHAR(255) NOT NULL,
-  age INT,
-  is_Active BOOLEAN DEFAULT true,
-  created_at TIMESTAMP DEFAULT NOW(),
-  updated_at TIMESTAMP DEFAULT NOW()
-);
-```
+### 3. Secure Authentication & Authorization (`src/modules/auth/`)
+- **Password Hashing:** Passwords are securely hashed with a salt factor of 10 (`bcrypt.hash`) before being saved in PostgreSQL.
+- **Password Verification:** Uses constant-time comparison via `bcrypt.compare` during user login.
+- **Account State Verification:** Verifies that the user account is active (`is_active`) before granting access.
+- **JWT Token Generation:** Creates a signed JWT access token (`jwt.sign`) carrying user claims (`id`, `name`, `email`) with a 1-day expiration.
 
-### 4. Parameterized SQL Queries & Safe Partial Updates
-- Uses `$1, $2, ...` to protect against SQL Injection.
-- Employs SQL `COALESCE` for non-destructive partial updates:
-```sql
-UPDATE users 
-SET
-  name = COALESCE($1, name),  
-  password = COALESCE($2, password),
-  age = COALESCE($3, age),
-  is_Active = COALESCE($4, is_Active),
-  updated_at = NOW() 
-WHERE id = $5 RETURNING *;
-```
+### 4. Application vs Server Separation
+- **`src/app.ts`**: Pure Express application configuration. Sets up global middlewares (`express.json()`, `express.urlencoded()`, `express.text()`), attaches feature routers (`/api/v1/users`, `/api/v1/auth`, `/api/v1/profiles`), and defines the root endpoint.
+- **`src/server.ts`**: Bootstrapper. Initializes the database connection and schema (`initDB()`), then binds the HTTP listener to the configured port.
 
 ---
 
 ## 📡 API Endpoints Reference
 
+### 🔐 Authentication (`/api/v1/auth`)
+| Method | Endpoint | Description | Request Body |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/login` | Authenticate user & return JWT | `{ "email": "...", "password": "..." }` |
+
+### 👤 Profiles (`/api/v1/profiles`)
+| Method | Endpoint | Description | Request Body |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/profiles` | Create profile for existing user | `{ "user_id": 1, "bio": "...", "address": "...", "phone": "...", "gender": "..." }` |
+
+### 👥 Users (`/api/v1/users`)
+| Method | Endpoint | Description | Request Body |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/users` | Register new user (password is auto-hashed) | `{ "name": "...", "email": "...", "password": "...", "age": 25 }` |
+| `GET` | `/api/v1/users` | Retrieve all users | None |
+| `GET` | `/api/v1/users/:id` | Retrieve single user by ID | None |
+| `PUT` | `/api/v1/users/:id` | Partial update user details (`COALESCE`) | `{ "name": "...", "age": 26 }` |
+| `DELETE` | `/api/v1/users/:id` | Delete user (cascades to profile) | None |
+
+### 🌐 System
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/` | API health check |
-| `POST` | `/api/v1/users` | Create a new user |
-| `GET` | `/api/v1/users` | Retrieve all users |
-| `GET` | `/api/v1/users/:id` | Retrieve single user by ID |
-| `PUT` | `/api/v1/users/:id` | Update user details (name, password, age, is_Active) |
-| `DELETE` | `/api/v1/users/:id` | Delete user by ID |
+| `GET` | `/` | Root API health check |
 
 ---
 
 ## 🚀 Getting Started
 
-### 1. Navigate to the Express directory
+### 1. Navigate to the project directory
 ```bash
 cd express
 ```
@@ -103,4 +123,4 @@ CONNECTION_STRING=postgresql://<username>:<password>@<host>:<port>/<database>?ss
 ```bash
 npm run dev
 ```
-Server will start listening on port `5000` with hot-reloading powered by `tsx`.
+The server will start listening on port `5000` with live reloading via `tsx watch`.
