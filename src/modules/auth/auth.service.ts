@@ -28,7 +28,8 @@ const loginUserIntoApp = async(payload: {email: string, password: string}) => {
         const jwtPayload = { 
             id: result.rows[0].id,
             name: result.rows[0].name,
-            email: result.rows[0].email
+            email: result.rows[0].email,
+            role: result.rows[0].role
         }
     const accessToken = jwt.sign(jwtPayload,config.jwt_secret,{expiresIn: "1d"});
     return {accessToken,user:result.rows[0]}

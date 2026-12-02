@@ -1,36 +1,42 @@
 import type { Request, Response } from "express";
 import { userService } from "./user.service";
+import sendResponse from "../../utils/sendResponse";
 
 const createUser = async (req: Request, res: Response) => {
   try {
     const result = await userService.createUserToDB(req.body);
     // console.log(result);
-    res.status(201).json({
+    sendResponse(res, {
+      statuscode: 201,
       success: true,
       message: "User created",
       data: result.rows[0],
     });
   } catch (error: any) {
-    res.status(500).json({
+    sendResponse(res, {
+      statuscode: 500,
       success: false,
       message: error?.message,
-      data: error,
+      error,
     });
   }
 };
 const getAllUsers = async (req: Request, res: Response) => {
   try {
+      // console.log("From user controller ", req.user)
     const result = await userService.getAllUsersFromDB();
-    res.status(200).json({
+    sendResponse(res, {
+      statuscode: 200,
       success: true,
       message: "Users retrieved",
       data: result.rows,
     });
   } catch (error: any) {
-    res.status(500).json({
+    sendResponse(res, {
+      statuscode: 500,
       success: false,
       message: error?.message,
-      data: error,
+      error,
     });
   }
 };
@@ -38,14 +44,16 @@ const getSingleUser = async (req: Request, res: Response) => {
   try {
     const id = req.params.id;
     if (typeof id !== "string" || !id.trim()) {
-      return res.status(400).json({
+      return sendResponse(res, {
+        statuscode: 400,
         success: false,
         message: "Invalid user ID",
       });
     }
     const result = await userService.getSingleUserFromDB(id);
     if (result.rows.length !== 0) {
-      res.status(200).json({
+      sendResponse(res, {
+        statuscode: 200,
         success: true,
         message: "User retrieved",
         data: result.rows[0],
@@ -54,10 +62,11 @@ const getSingleUser = async (req: Request, res: Response) => {
       throw new Error("User not found");
     }
   } catch (error: any) {
-    res.status(500).json({
+    sendResponse(res, {
+      statuscode: 500,
       success: false,
       message: error?.message,
-      data: error,
+      error,
     });
   }
 };
@@ -65,7 +74,8 @@ const updateUser = async (req: Request, res: Response) => {
   const id = req.params.id;
 
   if (typeof id !== "string" || !id.trim()) {
-    return res.status(400).json({
+    return sendResponse(res, {
+      statuscode: 400,
       success: false,
       message: "Invalid user ID",
     });
@@ -76,7 +86,8 @@ const updateUser = async (req: Request, res: Response) => {
 
     // console.log(result);
     if (result?.rowCount !== null) {
-      res.status(201).json({
+      sendResponse(res, {
+        statuscode: 201,
         success: true,
         message: "User updated",
         data: result.rows[0],
@@ -85,10 +96,11 @@ const updateUser = async (req: Request, res: Response) => {
       throw new Error("failed to update");
     }
   } catch (error: any) {
-    res.status(500).json({
+    sendResponse(res, {
+      statuscode: 500,
       success: false,
       message: error?.message,
-      data: error,
+      error,
     });
   }
 };
@@ -96,7 +108,8 @@ const deleteUser = async (req: Request, res: Response) => {
   try {
     const id = req.params.id;
     if (typeof id !== "string" || !id.trim()) {
-      return res.status(400).json({
+      return sendResponse(res, {
+        statuscode: 400,
         success: false,
         message: "Invalid user ID",
       });
@@ -104,7 +117,8 @@ const deleteUser = async (req: Request, res: Response) => {
     const result = await userService.deleteUserFromDB(id);
     // console.log(result);
     if (result.rowCount !== 0) {
-      res.status(200).json({
+      sendResponse(res, {
+        statuscode: 200,
         success: true,
         message: "user deleted",
       });
@@ -112,10 +126,11 @@ const deleteUser = async (req: Request, res: Response) => {
       throw new Error("user don't exist");
     }
   } catch (error: any) {
-    res.status(500).json({
+    sendResponse(res, {
+      statuscode: 500,
       success: false,
       message: error.message,
-      error: error,
+      error,
     });
   }
 };
